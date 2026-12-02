@@ -6,6 +6,19 @@
 
 ## Fixed
 
+# [v0.5.0]
+
+## Changed
+
+- `IommufdHwInfoData` gained a `Tegra241Cmdqv` variant, so callers that match
+  on it exhaustively need a new arm
+
+## Added
+
+- Report the Tegra241 CMDQV hardware information from `device_hw_info()`
+
+## Fixed
+
 # [v0.4.0]
 
 ## Changed
