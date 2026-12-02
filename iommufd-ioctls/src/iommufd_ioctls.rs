@@ -5,7 +5,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::mem::ManuallyDrop;
-use std::os::unix::io::{AsRawFd, FromRawFd, RawFd};
+use std::os::unix::io::{AsFd, AsRawFd, BorrowedFd, FromRawFd, RawFd};
 use std::sync::Arc;
 
 use iommufd_bindings::iommufd::*;
@@ -806,6 +806,12 @@ impl Drop for IommufdVDevice {
 impl AsRawFd for IommuFd {
     fn as_raw_fd(&self) -> RawFd {
         self.iommufd.as_raw_fd()
+    }
+}
+
+impl AsFd for IommuFd {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.iommufd.as_fd()
     }
 }
 

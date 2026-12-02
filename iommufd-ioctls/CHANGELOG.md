@@ -4,6 +4,8 @@
 
 ## Added
 
+- `IommuFd` implements `AsFd`
+
 ## Fixed
 
 # [v0.5.0]
