@@ -5,7 +5,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::mem::ManuallyDrop;
-use std::os::unix::io::{AsRawFd, FromRawFd, RawFd};
+use std::os::unix::io::{AsFd, AsRawFd, BorrowedFd, FromRawFd, RawFd};
 use std::sync::Arc;
 
 use iommufd_bindings::iommufd::*;
@@ -605,10 +605,6 @@ pub struct IommufdVEventQ {
 }
 
 impl IommufdVEventQ {
-    pub fn as_raw_fd(&self) -> RawFd {
-        self.file.as_raw_fd()
-    }
-
     pub fn veventq_type(&self) -> iommu_veventq_type {
         self.veventq_type
     }
@@ -803,9 +799,27 @@ impl Drop for IommufdVDevice {
     }
 }
 
+impl AsRawFd for IommufdVEventQ {
+    fn as_raw_fd(&self) -> RawFd {
+        self.file.as_raw_fd()
+    }
+}
+
+impl AsFd for IommufdVEventQ {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.file.as_fd()
+    }
+}
+
 impl AsRawFd for IommuFd {
     fn as_raw_fd(&self) -> RawFd {
         self.iommufd.as_raw_fd()
+    }
+}
+
+impl AsFd for IommuFd {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.iommufd.as_fd()
     }
 }
 

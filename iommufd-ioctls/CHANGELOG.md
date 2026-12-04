@@ -2,7 +2,13 @@
 
 ## Changed
 
+- `IommufdVEventQ::as_raw_fd()` now comes from `AsRawFd`, so callers need
+  the trait in scope
+
 ## Added
+
+- `IommuFd` implements `AsFd`
+- `IommufdVEventQ` implements `AsFd`
 
 ## Fixed
 
