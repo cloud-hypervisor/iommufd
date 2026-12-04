@@ -605,10 +605,6 @@ pub struct IommufdVEventQ {
 }
 
 impl IommufdVEventQ {
-    pub fn as_raw_fd(&self) -> RawFd {
-        self.file.as_raw_fd()
-    }
-
     pub fn veventq_type(&self) -> iommu_veventq_type {
         self.veventq_type
     }
@@ -800,6 +796,18 @@ impl Drop for IommufdVDevice {
         if let Err(e) = self.viommu.iommufd().destroy_iommu_object(self.vdevice_id) {
             error!("Failed to destroy vDevice id {}: {e}", self.vdevice_id);
         }
+    }
+}
+
+impl AsRawFd for IommufdVEventQ {
+    fn as_raw_fd(&self) -> RawFd {
+        self.file.as_raw_fd()
+    }
+}
+
+impl AsFd for IommufdVEventQ {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.file.as_fd()
     }
 }
 
