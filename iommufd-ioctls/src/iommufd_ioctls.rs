@@ -196,6 +196,13 @@ pub enum IommufdViommuData {
     Tegra241Cmdqv { mmap_offset: u64, mmap_length: u64 },
 }
 
+/// Inclusive IOVA address range `[start, end]`.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub struct IovaRange {
+    pub start: u64,
+    pub end: u64,
+}
+
 pub struct IommufdIoas {
     iommufd: Arc<IommuFd>,
     ioas_id: u32,
@@ -257,6 +264,39 @@ impl IommufdIoas {
         };
 
         self.iommufd.unmap_iommu_ioas(&mut unmap)
+    }
+
+    pub fn iova_ranges(&self) -> Result<Vec<IovaRange>> {
+        let mut req = iommu_ioas_iova_ranges {
+            size: size_of::<iommu_ioas_iova_ranges>() as u32,
+            ioas_id: self.ioas_id,
+            num_iovas: 0,
+            __reserved: 0,
+            allowed_iovas: 0,
+            out_iova_alignment: 0,
+        };
+
+        // Probe entry count. Given `num_iovas` has been set to 0, we're expecting EMSGSIZE,
+        // which indicates the correct amount has been set through `num_iovas`. We can use
+        // that correct amount for issuing a second call for retrieving the actual ranges.
+        // If there's no error, that means there's no allowed ranges to report.
+        match iommufd_syscall::ioas_iova_ranges(&self.iommufd, &mut req) {
+            Ok(()) => return Ok(Vec::new()),
+            Err(IommufdError::IommuIoasIovaRanges(e)) if e.errno() == libc::EMSGSIZE => {}
+            Err(e) => return Err(e),
+        }
+
+        let mut ranges = vec![iommu_iova_range::default(); req.num_iovas as usize];
+        req.allowed_iovas = ranges.as_mut_ptr() as u64;
+        iommufd_syscall::ioas_iova_ranges(&self.iommufd, &mut req)?;
+        let iova_ranges = ranges
+            .into_iter()
+            .map(|r| IovaRange {
+                start: r.start,
+                end: r.last,
+            })
+            .collect();
+        Ok(iova_ranges)
     }
 }
 
@@ -829,6 +869,11 @@ ioctl_io_nr!(
     IOMMUFD_TYPE as u32,
     IOMMUFD_CMD_IOAS_ALLOC
 );
+ioctl_io_nr!(
+    IOMMU_IOAS_IOVA_RANGES,
+    IOMMUFD_TYPE as u32,
+    IOMMUFD_CMD_IOAS_IOVA_RANGES
+);
 ioctl_io_nr!(IOMMU_IOAS_MAP, IOMMUFD_TYPE as u32, IOMMUFD_CMD_IOAS_MAP);
 ioctl_io_nr!(
     IOMMU_IOAS_MAP_FILE,
@@ -913,6 +958,25 @@ pub(crate) mod iommufd_syscall {
         let ret = unsafe { ioctl_with_mut_ref(iommufd, IOMMU_IOAS_ALLOC(), alloc_data) };
         if ret < 0 {
             Err(IommufdError::IommuIoasAlloc(SysError::last()))
+        } else {
+            Ok(())
+        }
+    }
+
+    pub(crate) fn ioas_iova_ranges(
+        iommufd: &IommuFd,
+        ranges: &mut iommu_ioas_iova_ranges,
+    ) -> Result<()> {
+        // SAFETY:
+        // 1. The file descriptor provided by 'iommufd' is valid and open.
+        // 2. 'ranges' points to initialized memory with the expected data structure,
+        //    and when 'ranges.num_iovas > 0', 'ranges.allowed_iovas' points to a valid
+        //    writable buffer of at least 'ranges.num_iovas' entries for the duration
+        //    of the syscall.
+        // 3. The return value is checked.
+        let ret = unsafe { ioctl_with_mut_ref(iommufd, IOMMU_IOAS_IOVA_RANGES(), ranges) };
+        if ret < 0 {
+            Err(IommufdError::IommuIoasIovaRanges(SysError::last()))
         } else {
             Ok(())
         }
@@ -1086,6 +1150,7 @@ mod tests {
     fn test_iommufd_ioctl_code() {
         assert_eq!(IOMMU_DESTROY(), 15232);
         assert_eq!(IOMMU_IOAS_ALLOC(), 15233);
+        assert_eq!(IOMMU_IOAS_IOVA_RANGES(), 15236);
         assert_eq!(IOMMU_IOAS_MAP(), 15237);
         assert_eq!(IOMMU_IOAS_UNMAP(), 15238);
         assert_eq!(IOMMU_HWPT_ALLOC(), 15241);
