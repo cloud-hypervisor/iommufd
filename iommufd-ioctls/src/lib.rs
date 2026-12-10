@@ -24,6 +24,8 @@ pub enum IommufdError {
     IommuDestroy(#[source] SysError),
     #[error("failed to allocate IOAS: {0}")]
     IommuIoasAlloc(#[source] SysError),
+    #[error("failed to query IOAS IOVA ranges: {0}")]
+    IommuIoasIovaRanges(#[source] SysError),
     #[error("failed to map an IOVA range to the IOAS: {0}")]
     IommuIoasMap(#[source] SysError),
     #[error("failed to map a file into the IOAS: {0}")]
